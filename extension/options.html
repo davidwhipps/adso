@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Adso for Goodreads – settings</title>
+  <style>
+    body { font: 14px/1.5 -apple-system, system-ui, sans-serif; max-width: 520px; margin: 40px auto; color: #222; }
+    h1 { font-size: 20px; margin-bottom: 4px; }
+    p.lead { color: #555; margin-top: 0; }
+    label { display: block; font-weight: 600; margin: 18px 0 4px; }
+    input { width: 100%; box-sizing: border-box; padding: 7px 9px; font: inherit; border: 1px solid #bbb; border-radius: 6px; }
+    .hint { color: #666; font-size: 12px; margin-top: 4px; }
+    code { background: #f2f2f2; padding: 1px 4px; border-radius: 3px; }
+    .row { display: flex; gap: 8px; margin-top: 20px; align-items: center; }
+    button { font: inherit; padding: 7px 14px; border-radius: 6px; border: 1px solid #333; background: #333; color: #fff; cursor: pointer; }
+    button.secondary { background: #fff; color: #333; }
+    #status { font-size: 13px; }
+    .good { color: #1d7a3a; } .bad { color: #b3261e; }
+  </style>
+</head>
+<body>
+  <h1>Adso for Goodreads</h1>
+  <p class="lead">Connect the extension to your local Adso server.</p>
+
+  <label for="baseUrl">Adso address</label>
+  <input id="baseUrl" placeholder="http://127.0.0.1:8420">
+  <div class="hint">The always-on service runs on <code>http://127.0.0.1:8420</code>; <code>adso serve</code> uses port 8000.</div>
+
+  <label for="token">Token</label>
+  <input id="token" type="text" autocomplete="off" spellcheck="false" style="font-family: ui-monospace, Menlo, monospace">
+  <div class="hint">Run <code>adso extension token</code> and paste what it prints. Replace anything already in the box.</div>
+
+  <div class="row">
+    <button id="save">Save</button>
+    <button id="test" class="secondary">Test connection</button>
+    <span id="status"></span>
+  </div>
+  <script src="options.js"></script>
+</body>
+</html>

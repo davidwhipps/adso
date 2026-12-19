@@ -18,7 +18,7 @@ from html import escape
 from pathlib import Path
 from urllib.parse import urlencode
 
-from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi import Body, Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -30,6 +30,7 @@ from .. import covers as covers_service
 from .. import db
 from .. import dedupe as dedupe_service
 from .. import exports as exports_service
+from .. import extension as extension_service
 from .. import metadata as metadata_service
 from .. import recommend as recommend_service
 from .. import reports as reports_service
@@ -740,6 +741,61 @@ def create_app(db_path: str | Path, *, config: ResolvedConfig | None = None) -> 
         if book is None:
             raise HTTPException(status_code=404, detail=f"No book for Goodreads ID {goodreads_id}")
         return _book_to_api_dict(categorize_service.attach_categories(conn, [book])[0])
+
+    # --- Goodreads browser extension -------------------------------------
+    # Every /api/extension route needs the shared token, so only the extension
+    # (which you paste the token into) can use them. The routes send no CORS
+    # headers: the extension calls them from its background worker, which its
+    # host permission lets through, while ordinary web pages can't read them.
+
+    def _require_extension_token(request: Request) -> None:
+        if not extension_service.token_matches(
+            db_path, request.headers.get(extension_service.TOKEN_HEADER)
+        ):
+            raise HTTPException(status_code=401, detail="Missing or wrong Adso extension token")
+
+    def _extension_payload(conn: sqlite3.Connection, goodreads_id: str, match: str) -> dict:
+        book = get_book(conn, goodreads_id)
+        assert book is not None
+        return {
+            "match": match,
+            "book": _book_to_api_dict(categorize_service.attach_categories(conn, [book])[0]),
+            "formats": list(db.VALID_FORMATS),
+            # Every tag in use, so the panel can suggest existing ones.
+            "all_tags": distinct_tags(conn),
+        }
+
+    @app.get("/api/extension/ping", dependencies=[Depends(_require_extension_token)])
+    def extension_ping() -> dict:
+        return {"ok": True}
+
+    @app.get("/api/extension/lookup", dependencies=[Depends(_require_extension_token)])
+    def extension_lookup(
+        goodreads_id: str | None = Query(None),
+        isbn: list[str] = Query(default_factory=list),
+        conn: sqlite3.Connection = Depends(get_conn),
+    ) -> dict:
+        row, match = extension_service.find_book(conn, goodreads_id, isbn)
+        if row is None:
+            return {"match": None, "book": None, "formats": list(db.VALID_FORMATS)}
+        return _extension_payload(conn, row["goodreads_id"], match)
+
+    @app.patch(
+        "/api/extension/books/{goodreads_id}",
+        dependencies=[Depends(_require_extension_token)],
+    )
+    def extension_update(
+        goodreads_id: str,
+        payload: dict = Body(...),
+        conn: sqlite3.Connection = Depends(get_conn),
+    ) -> dict:
+        if get_book(conn, goodreads_id) is None:
+            raise HTTPException(status_code=404, detail=f"No book for Goodreads ID {goodreads_id}")
+        try:
+            db.update_local_fields(conn, goodreads_id, extension_service.normalize_updates(payload))
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+        return _extension_payload(conn, goodreads_id, "goodreads_id")
 
     def _review_context(conn: sqlite3.Connection) -> dict:
         """Everything the consolidated Review page renders: field conflicts and

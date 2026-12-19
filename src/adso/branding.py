@@ -74,6 +74,7 @@ COMMAND_GROUPS: list[tuple[str, list[tuple[str, str]]]] = [
             ("config", "Profiles & settings"),
             ("serve", "Open the web UI"),
             ("service", "Keep the web UI always running (macOS)"),
+            ("extension", "Token for the Goodreads browser extension"),
             ("mcp", "Serve the catalogue to LLM agents (MCP)"),
         ],
     ),
