@@ -110,6 +110,9 @@ def _dispatch(args, parser) -> int:
     if args.command == "goodreads":
         return _run_goodreads(args, cfg)
 
+    if args.command == "extension":
+        return _run_extension(args, cfg)
+
     conn = db.connect(cfg.db_path)
     try:
         if args.command == "init":
@@ -507,6 +510,19 @@ def _print_sync_status(service) -> None:
             print(f"  {key + ':':9} {sync[key]}")
 
 
+def _run_extension(args, cfg: ResolvedConfig) -> int:
+    from . import extension as extension_module
+
+    token = extension_module.ensure_token(cfg.db_path, rotate=args.rotate)
+    print(token)
+    print(
+        f"(stored in {extension_module.token_path(cfg.db_path)}; paste it into the "
+        "Adso extension's options page)",
+        file=sys.stderr,
+    )
+    return 0
+
+
 def _run_server(
     db_path: str,
     *,
@@ -613,6 +629,22 @@ def _build_parser() -> argparse.ArgumentParser:
     serve_parser.add_argument("--host", default="127.0.0.1", help="Host to bind (default: 127.0.0.1)")
     serve_parser.add_argument("--port", type=int, default=8000, help="Port to bind (default: 8000)")
     serve_parser.add_argument("--no-browser", action="store_true", help="Do not open a browser window")
+
+    extension_parser = subparsers.add_parser(
+        "extension", help="Set up the Goodreads browser extension"
+    )
+    extension_parser.add_argument(
+        "action",
+        nargs="?",
+        default="token",
+        choices=["token"],
+        help="token: print the token to paste into the extension's options (default)",
+    )
+    extension_parser.add_argument(
+        "--rotate",
+        action="store_true",
+        help="Replace the token; the extension must then be given the new one",
+    )
 
     service_parser = subparsers.add_parser(
         "service", help="Keep the web UI always running in the background (macOS)"

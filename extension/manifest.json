@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "Adso for Goodreads",
+  "version": "0.1.0",
+  "description": "Shows whether a Goodreads book is in your local Adso library, and lets you edit it in place.",
+  "permissions": ["storage"],
+  "host_permissions": ["http://127.0.0.1/*", "http://localhost/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://www.goodreads.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "options_ui": { "page": "options.html", "open_in_tab": true }
+}
