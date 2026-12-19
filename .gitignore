@@ -11,6 +11,8 @@ __pycache__/
 *.db
 *.sqlite-wal
 *.sqlite-shm
+# Goodreads extension token, written beside the database by `adso extension token`
+extension-token
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
