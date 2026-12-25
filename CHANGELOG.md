@@ -14,11 +14,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     1000px when the size slider needs it) instead of the originals. They are
     cached in `covers/.thumbs/` like the existing thumbnails; originals are
     never changed.
-  - Only covers near the screen glide when the grid re-flows, only the first
-    120 play the entrance animation, and covers far from the screen aren't
-    painted.
+  - The cover grid only builds the books near the screen, filling in others as
+    you scroll. Selection, "select all" and keyboard movement still cover the
+    whole list. The browser's own Find (Cmd+F) only sees the books near the
+    screen; use the search box instead.
+  - Only covers near the screen glide when the grid re-flows or play the
+    entrance animation.
   - Switching books while the sidebar is open fades in the new book without
     animating the whole page.
+- **Pages are never served from the browser's saved copy**, so an upgraded Adso
+  shows up as soon as the app is reopened.
 - **A starter taxonomy built for readers, not bookshops.** The genre tree is
   flat and descriptive: Psychological Fiction, Novel of Ideas, Family Saga,
   Coming of Age, Social Novel, Satire & Comic Fiction, Autofiction,

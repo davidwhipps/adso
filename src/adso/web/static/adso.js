@@ -55,7 +55,7 @@
     const rot = $("#rot");
     if (!rot) return;
     const pool = [
-      ...$$(".it .cap .a span:first-child").map((e) => e.textContent.trim()),
+      ...$$("#content [data-author]").map((e) => e.dataset.author.trim()),
       ...$$("#sideTags [data-tag]").map((e) => "#" + e.dataset.tag),
     ].filter(Boolean);
     const words = pool.length ? [...new Set(pool)] : ["Bolaño", "Ursula K. Le Guin", "#fiction", "Middlemarch"];
@@ -152,7 +152,7 @@
   /* ============================================================ library */
   function initLibrary() {
     const shell = $("#shell");
-    const S = { focus: -1, sel: new Set(), open: new URLSearchParams(location.search).get("book") || null, pos: [] };
+    const S = { focus: -1, sel: new Set(), open: new URLSearchParams(location.search).get("book") || null, pos: [], cards: [], seen: new Set() };
     const inspIn = $("#inspIn");
     const items = () => $$("#content [data-i]");
     const itemById = (id) => $(`#content [data-id="${CSS.escape(id)}"]`);
@@ -188,11 +188,10 @@
       $("#titlesBtn")?.classList.toggle("on", titles);
       const size = $("#size");
       if (size) size.value = store.get("adso_size", "190");
-      $$("#content img").forEach((img) => {
-        if (img.complete && img.naturalWidth) img.classList.add("ld");
-        else img.addEventListener("load", () => img.classList.add("ld"), { once: true });
-      });
+      $$("#content img").forEach(fadeIn);
+      initCards();
       layout(true);
+      watchMain();
       markOpen();
       // Remember this list so the book page can offer previous / next.
       session.set("adso:list", { url: location.pathname + location.search, ids: items().map((e) => e.dataset.id).filter(Boolean) });
@@ -204,6 +203,59 @@
       $$("button", seg).forEach((b) => b.classList.toggle("on", b.dataset.view === view()));
       placeThumb(seg);
     }
+
+    function fadeIn(img) {
+      const done = () => { img.classList.add("ld"); S.seen.add(img.getAttribute("src")); };
+      if (img.complete && img.naturalWidth) done();
+      else img.addEventListener("load", done, { once: true });
+    }
+
+    /* ---- cards: only those near the screen have contents ----
+       Every book keeps its frame (the .it link), so positions, focus,
+       selection and "select all" cover the whole list. The contents are held
+       as text and turned into elements when a card comes near the screen. */
+    function initCards() {
+      S.cards = $$("#masonry .it").map((el) => {
+        const ns = $("noscript", el);
+        // Text when the browser parsed the page, elements when htmx did.
+        const html = ns ? (ns.firstElementChild ? ns.innerHTML : ns.textContent) : "";
+        ns?.remove();
+        return { el, html, on: false };
+      });
+    }
+    function fill(card, enter) {
+      const { el } = card;
+      card.on = true;
+      el.classList.toggle("enter", enter);
+      el.innerHTML = card.html;
+      const img = $("img", el);
+      if (img) {
+        img.sizes = S.sizes; // which srcset cover to load
+        // A cover that has already faded in once just appears.
+        if (S.seen.has(img.getAttribute("src"))) img.classList.add("ld");
+        else fadeIn(img);
+      }
+      if (S.sel.has(el.dataset.id)) markSelected(el, true);
+    }
+    // Where the screen is, in the masonry's own coordinates.
+    function screenSpan(pad) {
+      const top = -$("#masonry").getBoundingClientRect().top;
+      return { top: top - pad * innerHeight, bottom: top + (1 + pad) * innerHeight };
+    }
+    const within = (p, span) => !!p && p.y < span.bottom && p.y + p.h > span.top;
+    function fillNearby({ enter = false, clear = true } = {}) {
+      if (!$("#masonry")) return;
+      // Fill a screen ahead, empty at two, so small scrolls don't churn.
+      const near = screenSpan(1), far = screenSpan(2), screen = screenSpan(0);
+      S.cards.forEach((card, i) => {
+        if (!card.on && within(S.pos[i], near)) fill(card, enter && within(S.pos[i], screen));
+        else if (clear && card.on && !within(S.pos[i], far)) { card.on = false; card.el.replaceChildren(); }
+      });
+    }
+    let scrollFrame = 0;
+    document.addEventListener("scroll", () => {
+      if (!scrollFrame) scrollFrame = requestAnimationFrame(() => { scrollFrame = 0; fillNearby(); });
+    }, { capture: true, passive: true });
 
     /* ---- masonry ---- */
     function layout(fresh = false) {
@@ -221,40 +273,45 @@
       // Only cards on (or near) screen before or after the move glide there.
       // A gliding card gets its own bitmap in the browser, so animating the
       // whole library at once costs gigabytes; the rest just jump, unseen.
-      const main = $("#main"), was = S.pos;
-      const top = main ? main.scrollTop - m.offsetTop - 200 : 0;
-      const bottom = top + (main ? main.clientHeight : innerHeight) + 400;
-      const near = (p) => !!p && p.y < bottom && p.y + p.h > top;
-      const sizes = Math.ceil(cw) + "px"; // which srcset cover to load
+      const was = fresh ? [] : S.pos, span = screenSpan(0.25);
+      S.sizes = Math.ceil(cw) + "px";
       S.pos = [];
-      $$(".it", m).forEach((el, i) => {
+      S.cards.forEach((card, i) => {
+        const { el } = card;
         let c = 0;
         for (let k = 1; k < cols; k++) if (hs[k] < hs[c] - 1) c = k;
         const h = cw * +el.dataset.ar + extra;
-        el.classList.toggle("glide", near(was[i]) || near({ y: hs[c], h }));
-        const img = $("img", el);
-        if (img && img.sizes !== sizes) img.sizes = sizes;
+        const glide = within(was[i], span) || within({ y: hs[c], h }, span);
+        if (glide && !card.on && !fresh) fill(card, false);
+        el.classList.toggle("glide", glide);
+        const img = card.on && $("img", el);
+        if (img && img.sizes !== S.sizes) img.sizes = S.sizes;
         el.style.width = cw + "px";
+        el.style.height = h + "px";
         el.style.translate = `${c * (cw + G)}px ${hs[c]}px`;
         S.pos[i] = { c, y: hs[c], h };
         hs[c] += h + gapY;
       });
       m.style.height = Math.max(0, ...hs) + "px";
+      // Cards gliding away keep their contents until they have left.
+      fillNearby({ enter: fresh && !document.documentElement.classList.contains("quiet"), clear: false });
+      clearTimeout(S.tidy);
+      S.tidy = setTimeout(fillNearby, 900);
       if (fresh) requestAnimationFrame(() => requestAnimationFrame(() => m.classList.add("ready")));
     }
 
     /* ---- marks: focus / selection / open ---- */
     function markFocus() { items().forEach((el, i) => el.classList.toggle("focus", i === S.focus)); }
     function markOpen() { items().forEach((el) => el.classList.toggle("open", !!S.open && el.dataset.id === S.open)); }
+    function markSelected(el, on) {
+      el.classList.toggle("sel", on);
+      const btn = $("[data-sel]", el);
+      if (btn) btn.innerHTML = on ? ICON_CHECK + "Selected" : "Select";
+      const cb = $("[data-cb]", el);
+      if (cb) cb.checked = on;
+    }
     function renderSelection() {
-      items().forEach((el) => {
-        const on = S.sel.has(el.dataset.id);
-        el.classList.toggle("sel", on);
-        const btn = $("[data-sel]", el);
-        if (btn) btn.innerHTML = on ? ICON_CHECK + "Selected" : "Select";
-        const cb = $("[data-cb]", el);
-        if (cb) cb.checked = on;
-      });
+      items().forEach((el) => markSelected(el, S.sel.has(el.dataset.id)));
       const all = $("#selAll");
       if (all) all.checked = S.sel.size > 0 && items().every((el) => !el.dataset.id || S.sel.has(el.dataset.id));
       const bar = $("#bulk");
@@ -391,7 +448,17 @@
       const path = e.detail.requestConfig?.path || "";
       if (e.detail.successful && /\/book\/[^/]+\/(tags\/(add|remove)|format|loaned)$/.test(path)) refresh();
     });
-    addEventListener("popstate", () => { S.open = new URLSearchParams(location.search).get("book"); navigate(location.pathname + location.search, { push: false }); });
+    // Back / forward re-fetches the list. This replaces htmx's own popstate
+    // handler (set before this runs), which would swap the whole page out from
+    // under these listeners and keep up to ten saved copies of it in storage.
+    htmx.config.historyCacheSize = 0;
+    window.onpopstate = () => {
+      const id = new URLSearchParams(location.search).get("book");
+      if (!id) closeInsp();
+      else if (id !== S.open) openInsp(id, { animate: false });
+      S.open = id;
+      navigate(location.pathname + location.search, { push: false });
+    };
 
     shell.addEventListener("click", (e) => {
       const t = e.target;
@@ -484,10 +551,14 @@
 
     // Re-flow the covers once the width settles (e.g. after the book sidebar
     // opens) so they glide into their new columns.
+
+    // #main is replaced by every search or filter, so watch the current one.
     let roTimer;
-    const main = $("#main");
-    new ResizeObserver(() => { clearTimeout(roTimer); roTimer = setTimeout(() => { layout(); syncViewSeg(); }, 90); }).observe(document.body);
-    if (main) new ResizeObserver(() => { clearTimeout(roTimer); roTimer = setTimeout(() => layout(), 90); }).observe(main);
+    const ro = new ResizeObserver(() => { clearTimeout(roTimer); roTimer = setTimeout(() => { layout(); syncViewSeg(); }, 90); });
+    function watchMain() {
+      ro.disconnect();
+      [document.body, $("#main")].forEach((el) => el && ro.observe(el));
+    }
 
     initSearch((q) => navigate(withParam("q", q)));
     initBrowse();

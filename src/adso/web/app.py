@@ -227,6 +227,15 @@ def create_app(db_path: str | Path, *, config: ResolvedConfig | None = None) -> 
     db.initialize(_init_conn)
     _init_conn.close()
 
+    @app.middleware("http")
+    async def fresh_pages(request: Request, call_next):
+        # A Safari web app reopens on its saved copy of a page, even after an
+        # upgrade, unless told not to keep one. Covers and assets still cache.
+        response = await call_next(request)
+        if response.headers.get("content-type", "").startswith("text/html"):
+            response.headers.setdefault("Cache-Control", "no-store")
+        return response
+
     def get_conn() -> Iterator[sqlite3.Connection]:
         # A fresh connection per request keeps SQLite thread-safe under the
         # uvicorn worker threadpool. The schema is already initialized above.

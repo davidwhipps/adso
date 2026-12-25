@@ -360,6 +360,15 @@ class CoverThumbRouteTests(unittest.TestCase):
         self.assertIn("/covers/1?size=large 666w", body)  # 1000px long edge at the default 1.5 shape
         self.assertNotIn('src="/covers/1"', body)
 
+    def test_grid_card_contents_are_deferred(self) -> None:
+        body = self.client.get("/").text
+        self.assertEqual(body.count('<noscript><div class="in"'), len(BOOKS))
+        self.assertEqual(body.count("data-i="), len(BOOKS))  # every book keeps its frame
+
+    def test_pages_are_not_stored_but_covers_are_cached(self) -> None:
+        self.assertEqual(self.client.get("/").headers["cache-control"], "no-store")
+        self.assertIn("max-age", self.client.get("/covers/1").headers["cache-control"])
+
     def test_named_sizes_map_to_pixels(self) -> None:
         from unittest.mock import patch
 
