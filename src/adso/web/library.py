@@ -50,8 +50,14 @@ def _recent(book: dict[str, Any]) -> bool:
         return False
 
 
+def _owned(book: dict[str, Any]) -> bool:
+    """A physical copy is on the shelf; an ebook or audiobook doesn't count."""
+    return book.get("format") == "physical"
+
+
 SMART_VIEWS: tuple[tuple[str, str, Callable[[dict[str, Any]], bool]], ...] = (
-    ("loaned", "Loaned out", lambda b: bool(b.get("loaned_to"))),
+    ("owned", "Owned", _owned),
+    ("read-not-owned", "Read, not owned", lambda b: b.get("exclusive_shelf") == "read" and not _owned(b)),
     ("unrated", "Read, unrated", lambda b: b.get("exclusive_shelf") == "read" and not b.get("rating")),
     ("recent", "Recently added", _recent),
     ("loved", "Five stars", lambda b: b.get("rating") == 5),
