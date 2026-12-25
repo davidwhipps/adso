@@ -16,7 +16,7 @@
     </button>
   </div>
   <a class="icv" href="/book/{{ gid }}" data-expand style="aspect-ratio: 1 / {{ '%.3f' | format(book.ar or 1.5) }}">
-    <img src="{{ book.cover_url }}" alt="Cover of {{ book.title }}">
+    <img src="{{ book.cover_url }}?size=card" alt="Cover of {{ book.title }}">
   </a>
 </div>
 

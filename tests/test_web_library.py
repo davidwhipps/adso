@@ -353,4 +353,20 @@ class CoverThumbRouteTests(unittest.TestCase):
     def test_wall_and_table_request_thumbnails(self) -> None:
         self.assertIn('src="/covers/1?size=thumb"', self.client.get("/", params={"view": "wall"}).text)
         self.assertIn('src="/covers/1?size=thumb"', self.client.get("/", params={"view": "table"}).text)
-        self.assertIn('src="/covers/1"', self.client.get("/").text)  # the grid keeps full covers
+
+    def test_grid_requests_resized_covers(self) -> None:
+        body = self.client.get("/").text
+        self.assertIn('src="/covers/1?size=card"', body)
+        self.assertIn("/covers/1?size=large 666w", body)  # 1000px long edge at the default 1.5 shape
+        self.assertNotIn('src="/covers/1"', body)
+
+    def test_named_sizes_map_to_pixels(self) -> None:
+        from unittest.mock import patch
+
+        with patch("adso.covers.cover_thumbnail", return_value=None) as thumb:
+            for size, px in (("thumb", 360), ("card", 640), ("large", 1000)):
+                self.client.get(f"/covers/1?size={size}")
+                self.assertEqual(thumb.call_args.kwargs["max_px"], px)
+            thumb.reset_mock()
+            self.client.get("/covers/1?size=huge")  # unknown sizes serve the original
+            thumb.assert_not_called()

@@ -161,10 +161,14 @@ def image_size(path: str | Path) -> tuple[int, int] | None:
         return None
 
 
-# Thumbnails: small JPEG copies of covers for dense views (the web UI's wall
-# and table), cached beside the covers and rebuilt when the cover changes.
+# Thumbnails: smaller JPEG copies of covers for the web UI's library views and
+# book sidebar, cached beside the covers and rebuilt when the cover changes.
 THUMB_DIR = ".thumbs"
 THUMB_MAX_PX = 360  # longest edge; sharp at 2x for a ~120px-wide cover
+# Named sizes the web UI can ask for (longest edge in px). "card" and "large"
+# are the cover grid's two srcset candidates: sharp at 2x for the default card
+# width, and for the top of the size slider.
+COVER_SIZES = {"thumb": THUMB_MAX_PX, "card": 640, "large": 1000}
 
 
 def _pillow_thumbnail(src: Path, dest: Path, max_px: int) -> bool:

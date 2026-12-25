@@ -213,6 +213,7 @@ def create_app(db_path: str | Path, *, config: ResolvedConfig | None = None) -> 
     templates.env.globals.update(sorts=SORTS, sort_labels=SORT_LABELS, shelf_labels=SHELF_LABELS)
     templates.env.filters["audate"] = _short_au_date
     templates.env.filters["series_pos"] = categorize_service.format_position
+    templates.env.globals["cover_sizes"] = covers_service.COVER_SIZES
     templates.env.globals["facet_labels"] = categorize_service.FACET_LABELS
 
     if STATIC_DIR.exists():
@@ -684,16 +685,17 @@ def create_app(db_path: str | Path, *, config: ResolvedConfig | None = None) -> 
     def cover(
         goodreads_id: str,
         conn: sqlite3.Connection = Depends(get_conn),
-        size: str | None = Query(None, description="'thumb' for a small cached copy"),
+        size: str | None = Query(None, description="'thumb', 'card' or 'large' for a smaller cached copy"),
     ) -> Response:
         row = db.get_book_by_goodreads_id(conn, goodreads_id)
         if row is not None and row["cover_path"]:
             file_path = cover_root / row["cover_path"]
             if file_path.is_file():
-                if size == "thumb":
-                    # Dense views (wall, table, strips) load hundreds of covers
-                    # at once; serve a cached small copy when one can be made.
-                    file_path = covers_service.cover_thumbnail(file_path) or file_path
+                max_px = covers_service.COVER_SIZES.get(size or "")
+                if max_px:
+                    # Library views load hundreds of covers at once; serve a
+                    # cached smaller copy when one can be made.
+                    file_path = covers_service.cover_thumbnail(file_path, max_px=max_px) or file_path
                 return FileResponse(
                     file_path,
                     headers={"Cache-Control": "public, max-age=86400"},

@@ -218,11 +218,22 @@
       const titles = $("#browse")?.classList.contains("show-titles");
       const extra = titles ? 52 : 0, gapY = titles ? 14 : G;
       const hs = new Array(cols).fill(0);
+      // Only cards on (or near) screen before or after the move glide there.
+      // A gliding card gets its own bitmap in the browser, so animating the
+      // whole library at once costs gigabytes; the rest just jump, unseen.
+      const main = $("#main"), was = S.pos;
+      const top = main ? main.scrollTop - m.offsetTop - 200 : 0;
+      const bottom = top + (main ? main.clientHeight : innerHeight) + 400;
+      const near = (p) => !!p && p.y < bottom && p.y + p.h > top;
+      const sizes = Math.ceil(cw) + "px"; // which srcset cover to load
       S.pos = [];
       $$(".it", m).forEach((el, i) => {
         let c = 0;
         for (let k = 1; k < cols; k++) if (hs[k] < hs[c] - 1) c = k;
         const h = cw * +el.dataset.ar + extra;
+        el.classList.toggle("glide", near(was[i]) || near({ y: hs[c], h }));
+        const img = $("img", el);
+        if (img && img.sizes !== sizes) img.sizes = sizes;
         el.style.width = cw + "px";
         el.style.translate = `${c * (cw + G)}px ${hs[c]}px`;
         S.pos[i] = { c, y: hs[c], h };
@@ -304,7 +315,9 @@
         const to = $(".icv img", inspIn);
         if (src && to) to.style.viewTransitionName = "hero";
       };
-      const t = animate ? vt(apply) : (apply(), null);
+      // The morph is for opening the sidebar. Switching books while it is open
+      // swaps the contents (they fade in) without snapshotting the whole page.
+      const t = animate && !wasOpen ? vt(apply) : (apply(), null);
       t?.finished.finally(() => { const to = $(".icv img", inspIn); if (to) to.style.viewTransitionName = ""; });
       history.replaceState({}, "", withParam("book", id));
     }
