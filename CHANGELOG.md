@@ -8,6 +8,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- **The library page uses much less memory.** On a 1,100-book library, moving
+  the cover size slider could briefly take about 3 GB.
+  - The cover grid and book sidebar load resized covers (640px long edge, or
+    1000px when the size slider needs it) instead of the originals. They are
+    cached in `covers/.thumbs/` like the existing thumbnails; originals are
+    never changed.
+  - Only covers near the screen glide when the grid re-flows, only the first
+    120 play the entrance animation, and covers far from the screen aren't
+    painted.
+  - Switching books while the sidebar is open fades in the new book without
+    animating the whole page.
 - **A starter taxonomy built for readers, not bookshops.** The genre tree is
   flat and descriptive: Psychological Fiction, Novel of Ideas, Family Saga,
   Coming of Age, Social Novel, Satire & Comic Fiction, Autofiction,
