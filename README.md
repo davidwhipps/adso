@@ -204,6 +204,18 @@ adso insights
 
 In the web UI it's **Next up** (More menu, or "What to read next" in the sidebar), and each book page has a **Related** strip. Rating more of what you've read and reviewing categories both sharpen the picks.
 
+## On your iPhone
+
+Check your catalogue in a bookshop: *what's on my to-read list? did I read this, and do I own a copy?* The phone companion is a small read-only web app you add to the Home Screen. It has search, combinable filters (shelf, format, rating, genre, tradition, era, theme, tags) and one-tap views such as **To read, on my shelf** and **Read, own a copy**. The library and its covers are saved on the phone, so it works with no signal and while your computer is asleep.
+
+It reaches your computer through [Tailscale](https://tailscale.com/download), a private network between your own devices, so your library isn't uploaded anywhere.
+
+1. Install Tailscale on your computer and your iPhone, signed in to the same account.
+2. On the computer, run `adso service install` (or `adso service restart` after an upgrade), then `adso phone on`. The first time, Tailscale may give you a link to turn on HTTPS.
+3. Open the address it prints in Safari on the iPhone, tap **Share > Add to Home Screen**, then open Adso from its new icon once while connected and wait for "Saving covers" to finish.
+
+After that it checks for changes whenever you open it and your computer is reachable; the line at the top right says how fresh the phone's copy is. Only `/m` is shared, every route under it is read-only, and Goodreads private notes are never sent. Your reviews and local notes are. `adso phone off` stops sharing. To try it on the computer itself, open `http://127.0.0.1:8420/m/`.
+
 ## Optional & experimental
 
 These work but sit outside the core v1 surface:
