@@ -91,10 +91,25 @@ class LibraryPageTests(unittest.TestCase):
         self.assertIn('class="nav  zero">To read<span class="n">0</span>', body)
 
     def test_smart_views(self) -> None:
-        self.assertEqual(_titles(self.client.get("/", params={"smart": "loaned"}).text), ["The Clockwork Herbarium"])
         self.assertEqual(_titles(self.client.get("/", params={"smart": "unrated"}).text), ["A Winter Almanac"])
         self.assertEqual(_titles(self.client.get("/", params={"smart": "recent"}).text), ["Zebra Crossings"])
         self.assertEqual(_titles(self.client.get("/", params={"smart": "loved"}).text), ["The Clockwork Herbarium"])
+
+    def test_owned_views_count_physical_copies_only(self) -> None:
+        conn = db.connect(self.db_path)
+        db.update_local_fields(conn, "1", {"format": "physical"})
+        db.update_local_fields(conn, "2", {"format": "ebook"})
+        db.update_local_fields(conn, "4", {"format": "physical"})
+        conn.commit()
+        conn.close()
+        owned = self.client.get("/", params={"smart": "owned"}).text
+        self.assertEqual(_titles(owned), ["The Clockwork Herbarium", "Unread Pile"])
+        # Read as an ebook: no physical copy, so it counts as not owned.
+        not_owned = self.client.get("/", params={"smart": "read-not-owned"}).text
+        self.assertEqual(_titles(not_owned), ["A Winter Almanac"])
+
+    def test_loaned_is_not_a_sidebar_view(self) -> None:
+        self.assertNotIn("Loaned out", self.client.get("/").text)
 
     def test_sort_by_author_uses_last_name_then_title(self) -> None:
         titles = _titles(self.client.get("/", params={"sort": "author"}).text)
