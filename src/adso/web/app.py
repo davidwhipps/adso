@@ -54,6 +54,7 @@ from .library import (
     build_library,
     sort_books,
 )
+from .mobile import mobile_router
 
 WEB_DIR = Path(__file__).resolve().parent
 TEMPLATES_DIR = WEB_DIR / "templates"
@@ -244,6 +245,9 @@ def create_app(db_path: str | Path, *, config: ResolvedConfig | None = None) -> 
             yield conn
         finally:
             conn.close()
+
+    # The read-only phone companion, self-contained under /m.
+    app.include_router(mobile_router(get_conn, cover_root))
 
     def _nav_ctx(conn: sqlite3.Connection) -> dict:
         """Shared top-bar context: the combined Review badge count.

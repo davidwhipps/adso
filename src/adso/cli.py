@@ -107,6 +107,9 @@ def _dispatch(args, parser) -> int:
     if args.command == "service":
         return _run_service(args, cfg)
 
+    if args.command == "phone":
+        return _run_phone(args)
+
     if args.command == "goodreads":
         return _run_goodreads(args, cfg)
 
@@ -498,6 +501,20 @@ def _run_service(args, cfg: ResolvedConfig) -> int:
     return 0
 
 
+def _run_phone(args) -> int:
+    from . import phone
+
+    if args.action == "off":
+        phone.turn_off()
+        print("The phone companion is no longer shared.")
+        return 0
+    url = phone.turn_on(args.port)
+    print(f"\nOn your iPhone, with Tailscale connected, open this in Safari:\n\n  {url}\n")
+    print("Then tap Share > Add to Home Screen, and open Adso from its new icon once")
+    print("while still connected. It saves your library and works offline from then on.")
+    return 0
+
+
 def _print_sync_status(service) -> None:
     sync = service.sync_status()
     if not sync["installed"]:
@@ -686,6 +703,18 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     service_parser.add_argument(
         "--no-reminder", action="store_true", help="Install auto-sync without the weekly reminder"
+    )
+
+    phone_parser = subparsers.add_parser(
+        "phone", help="Open your library on your iPhone, privately over Tailscale"
+    )
+    phone_parser.add_argument(
+        "action",
+        choices=["on", "off"],
+        help="on: share the read-only phone companion with your own devices; off: stop sharing it",
+    )
+    phone_parser.add_argument(
+        "--port", type=int, default=8420, help="Port Adso is running on (default: 8420, the always-on service)"
     )
 
     goodreads_parser = subparsers.add_parser(

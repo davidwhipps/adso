@@ -76,6 +76,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   share.
 
 ### Added
+- **Your library on your iPhone.** A read-only companion at `/m` that you add
+  to the Home Screen. Search and combine filters (shelf, format, rating,
+  categories, tags), with one-tap views such as "To read, on my shelf" and
+  "Read, own a copy". The library and covers are saved on the phone, so it
+  works offline.
+  - `adso phone on` shares only `/m` with your own devices over Tailscale;
+    `adso phone off` stops. Nothing on the phone can change the catalogue.
 - **What to read next** (phase 4): `adso next`, `adso related`, `adso insights`,
   a web **Next up** page, a **Related** strip on book pages, and MCP tools
   (`recommend_next`, `explore_paths`, `related_books`, `reading_insights`).
