@@ -108,6 +108,38 @@ class LibraryPageTests(unittest.TestCase):
         not_owned = self.client.get("/", params={"smart": "read-not-owned"}).text
         self.assertEqual(_titles(not_owned), ["A Winter Almanac"])
 
+    def test_not_on_goodreads_lists_read_or_owned_books_missing_from_the_latest_export(self) -> None:
+        conn = db.connect(self.db_path)
+        db.update_local_fields(conn, "4", {"format": "physical"})  # to-read, owned
+
+        def record(source: str, ids: list[str]) -> None:
+            run = db.create_import_run(conn, source=source, source_path="x", mode="sync", row_count=len(ids))
+            for i, gid in enumerate(ids):
+                db.insert_raw_row(conn, import_run_id=run, source=source, row_index=i,
+                                  source_record_id=gid, raw={}, normalized={})
+            conn.commit()
+
+        def titles() -> list[str]:
+            return _titles(self.client.get("/", params={"smart": "not-on-goodreads"}).text)
+
+        record("goodreads", ["1", "2", "3", "4"])
+        self.assertEqual(titles(), [])
+        # 3 is also gone, but it is neither read nor owned.
+        record("goodreads", ["1"])
+        self.assertEqual(titles(), ["Unread Pile", "A Winter Almanac"])
+        # Books added another way don't count as an export.
+        record("shelf-scan", ["2", "4"])
+        self.assertEqual(titles(), ["Unread Pile", "A Winter Almanac"])
+        conn.close()
+
+    def test_not_on_goodreads_is_empty_before_any_export(self) -> None:
+        conn = db.connect(self.db_path)
+        conn.execute("UPDATE import_runs SET source = 'manual'")
+        conn.commit()
+        conn.close()
+        body = self.client.get("/").text
+        self.assertIn('Not on Goodreads<span class="n">0</span>', body)
+
     def test_loaned_is_not_a_sidebar_view(self) -> None:
         self.assertNotIn("Loaned out", self.client.get("/").text)
 

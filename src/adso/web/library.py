@@ -55,9 +55,15 @@ def _owned(book: dict[str, Any]) -> bool:
     return book.get("format") == "physical"
 
 
+def _not_on_goodreads(book: dict[str, Any]) -> bool:
+    """Read or owned, but missing from the latest Goodreads export."""
+    return not book.get("on_goodreads", True) and (book.get("exclusive_shelf") == "read" or _owned(book))
+
+
 SMART_VIEWS: tuple[tuple[str, str, Callable[[dict[str, Any]], bool]], ...] = (
     ("owned", "Owned", _owned),
     ("read-not-owned", "Read, not owned", lambda b: b.get("exclusive_shelf") == "read" and not _owned(b)),
+    ("not-on-goodreads", "Not on Goodreads", _not_on_goodreads),
     ("unrated", "Read, unrated", lambda b: b.get("exclusive_shelf") == "read" and not b.get("rating")),
     ("recent", "Recently added", _recent),
     ("loved", "Five stars", lambda b: b.get("rating") == 5),
@@ -278,7 +284,10 @@ def build_library(conn: sqlite3.Connection, p: LibraryParams, cover_root: Path) 
     taxonomy = cat.Taxonomy(conn)
     assignments = cat.book_category_map(conn)
     series = cat.book_series_map(conn)
+    exported = db.latest_goodreads_export_ids(conn)
     for book in everything:
+        # Before any export has been imported there is nothing to compare with.
+        book["on_goodreads"] = exported is None or book["goodreads_id"] in exported
         book["ar"] = COVER_SHAPES.ratio(cover_root, book.get("cover_path"))
         # Each book's categories plus all their ancestors, so a filter on a
         # parent ("Speculative Fiction") includes its subcategories.

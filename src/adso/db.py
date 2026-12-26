@@ -726,6 +726,19 @@ def update_import_run_counts(
     )
 
 
+def latest_goodreads_export_ids(conn: sqlite3.Connection) -> set[str] | None:
+    """Goodreads IDs in the most recent Goodreads export, or None without one.
+
+    Runs with another ``source`` (books added some other way) are ignored, even
+    when their books carry Goodreads IDs.
+    """
+    run = conn.execute("SELECT max(id) FROM import_runs WHERE source = 'goodreads'").fetchone()[0]
+    if run is None:
+        return None
+    rows = conn.execute("SELECT source_record_id FROM raw_import_rows WHERE import_run_id = ?", (run,))
+    return {row[0] for row in rows}
+
+
 def list_import_runs(conn: sqlite3.Connection, *, limit: int | None = None) -> list[sqlite3.Row]:
     limit_sql = f"LIMIT {int(limit)}" if limit else ""
     return conn.execute(
